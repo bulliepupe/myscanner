@@ -194,7 +194,7 @@ async function nativeShare(files, title) {
 async function shareOrDownload(blob, filename, mode) {
   if (isNative) {
     if (mode === 'download') {
-      try { await nativeWrite(blob, filename, 'DOCUMENTS', 'MyScanner'); toast('Salvato in Documenti › MyScanner'); return; }
+      try { await nativeWrite(blob, filename, 'DOCUMENTS', 'MyScanner'); toast(Cap.getPlatform() === 'ios' ? 'Salvato in File › Sul mio iPhone › MyScanner' : 'Salvato in Documenti › MyScanner'); return; }
       catch { /* se non si può salvare, si apre la condivisione */ }
     }
     await nativeShare([{ blob, name: filename }], filename);

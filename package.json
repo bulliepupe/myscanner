@@ -4,13 +4,15 @@
   "private": true,
   "description": "MyScanner - scanner di documenti di Bulli e Pupe S.r.l.",
   "scripts": {
-    "prepara": "node scripts/copia-web.mjs && npx cap sync android"
+    "prepara": "node scripts/copia-web.mjs && npx cap sync android",
+    "prepara-ios": "node scripts/copia-web.mjs && npx cap sync ios"
   },
   "dependencies": {
     "@capacitor/android": "8.6.2",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.2",
     "@capacitor/filesystem": "8.1.5",
+    "@capacitor/ios": "^8.6.2",
     "@capacitor/share": "8.0.3"
   },
   "devDependencies": {
