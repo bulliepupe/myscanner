@@ -309,7 +309,7 @@ async function renderHome() {
 }
 let searchT; $('#search').oninput = () => { clearTimeout(searchT); searchT = setTimeout(renderHome, 200); };
 $('#btn-scan').onclick = () => startScan(null);
-$('#btn-import').onclick = () => { importTarget = null; $('#file-import').click(); };
+$('#btn-import').onclick = () => { importTarget = null; chooseImport(); };
 $('#btn-settings').onclick = openSettings;
 
 let importTarget = null; // docId a cui aggiungere, o null
@@ -351,6 +351,16 @@ async function importPDF(file, onPage) {
   doc.destroy();
 }
 
+// Android apre il selettore di foto per le immagini (che non mostra i PDF): per questo due scelte separate
+function chooseImport() {
+  openSheet(`<h3>Importa</h3><div class="menu">
+    <button id="imp-img">${ic('gallery')}Foto dalla galleria</button>
+    <button id="imp-pdf">${ic('text')}File PDF</button></div>`, sh => {
+    sh.querySelector('#imp-img').onclick = () => { closeSheet(); $('#file-import').click(); };
+    sh.querySelector('#imp-pdf').onclick = () => { closeSheet(); $('#file-import-pdf').click(); };
+  });
+}
+$('#file-import-pdf').onchange = e => $('#file-import').onchange(e);
 $('#file-import').onchange = async e => {
   const files = [...e.target.files]; e.target.value = '';
   if (!files.length) return;
@@ -592,7 +602,7 @@ function updateQueueUI() {
 }
 $('#cam-close').onclick = back;
 $('#cam-done').onclick = () => { if (session.items.length) { session.idx = 0; go('crop'); } };
-$('#cam-gallery').onclick = () => $('#file-import').click();
+$('#cam-gallery').onclick = () => chooseImport();
 $$('#cam-mode button').forEach(b => b.onclick = () => {
   camMode = b.dataset.mode; $$('#cam-mode button').forEach(x => x.classList.toggle('on', x === b)); updateQueueUI();
   toast(camMode === 'batch' ? 'Modalità multipla: scatta tutte le pagine, poi tocca la miniatura' : 'Modalità singola');
@@ -996,7 +1006,8 @@ async function renameDoc() {
   if (n) { currentDoc.name = n; await db.putDoc(currentDoc); renderDoc(); }
 }
 $('#act-add').onclick = () => openSheet(`<h3>Aggiungi pagine</h3><div class="menu">
-  <button id="ad-cam">${ic('camera')}Scatta con la fotocamera</button><button id="ad-gal">${ic('gallery')}Importa dalla galleria</button></div>`, s => {
+  <button id="ad-cam">${ic('camera')}Scatta con la fotocamera</button><button id="ad-gal">${ic('gallery')}Importa dalla galleria</button><button id="ad-pdf">${ic('text')}Importa da PDF</button></div>`, s => {
+  s.querySelector('#ad-pdf').onclick = () => { closeSheet(); importTarget = currentDoc.id; $('#file-import-pdf').click(); };
   s.querySelector('#ad-cam').onclick = () => { closeSheet(); startScan(currentDoc.id); };
   s.querySelector('#ad-gal').onclick = () => { closeSheet(); importTarget = currentDoc.id; $('#file-import').click(); };
 });
@@ -1497,7 +1508,7 @@ async function openSettings() {
     <div class="field"><span>Firme salvate: ${(settings.signatures || []).length}</span><div class="opts"><button id="st-sigdel">Elimina tutte le firme</button></div></div>
     ${installEvt && !isNative ? '<div class="row"><button class="btn primary" id="st-install">Installa MyScanner sulla schermata Home</button></div>' : ''}
     ${Object.keys(timings).length ? `<div class="field"><span>Tempi dell'ultima scansione</span><p class="muted" style="margin:0">${Object.entries(timings).map(([k, v]) => `${k}: ${(v / 1000).toFixed(1)} s`).join('<br>')}${camInfo ? `<br>risoluzione fotocamera: ${camInfo}` : ''}</p></div>` : ''}
-    <p class="muted" style="margin-top:16px">Documenti, firme e testi restano solo su questo telefono (nessun server). ${used}<br>MyScanner 1.0 · Bulli e Pupe S.r.l. · <a href="https://bulliepupe.github.io/myscanner/privacy.html" target="_blank" rel="noopener">Informativa privacy</a></p>`, s => {
+    <p class="muted" style="margin-top:16px">Documenti, firme e testi restano solo su questo telefono (nessun server). ${used}<br>MyScanner 1.1 · Bulli e Pupe S.r.l. · <a href="https://bulliepupe.github.io/myscanner/privacy.html" target="_blank" rel="noopener">Informativa privacy</a></p>`, s => {
     s.querySelectorAll('.opts button[data-k]').forEach(b => b.onclick = async () => {
       const k = b.dataset.k; let v = b.dataset.v; if (k === 'autoShot') v = v === 'true';
       await saveSetting(k, v); s.querySelectorAll(`[data-k="${k}"]`).forEach(x => x.classList.toggle('on', x === b));
