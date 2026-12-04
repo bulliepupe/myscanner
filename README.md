@@ -41,3 +41,4 @@ python -m http.server 8000
 poi apri http://localhost:8000 (la fotocamera funziona in locale solo su `localhost`).
 - Font Bricolage Grotesque (SIL Open Font License), in css/bricolage.woff2
 - Libreria scanic e modello scanic-ml (licenza MIT), in vendor/scanic e vendor/scanic-ml
+- Libreria PDF.js di Mozilla (licenza Apache 2.0), in vendor/pdfjs, per importare i PDF

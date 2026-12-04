@@ -1,9 +1,9 @@
 // MyScanner — service worker: funziona offline dopo la prima apertura
-const VERSION = 'myscanner-v3';
+const VERSION = 'myscanner-v4';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/db.js', 'js/imgproc.js', 'js/worker.js', 'vendor/jspdf.umd.min.js',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/logo.svg', 'icons/apple-touch-icon.png', 'css/bricolage.woff2', 'js/detect.js', 'js/ml.js', 'vendor/scanic/scanic.js', 'vendor/scanic/scanic-mlDetector.js', 'vendor/scanic/scanic-ort.wasm.min.js', 'vendor/scanic-ml/doccornernet_lean.ort', 'vendor/scanic-ml/ort-wasm-simd-threaded.mjs', 'vendor/scanic-ml/ort-wasm-simd-threaded.wasm',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/logo.svg', 'icons/apple-touch-icon.png', 'css/bricolage.woff2', 'js/detect.js', 'js/ml.js', 'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs', 'vendor/scanic/scanic.js', 'vendor/scanic/scanic-mlDetector.js', 'vendor/scanic/scanic-ort.wasm.min.js', 'vendor/scanic-ml/doccornernet_lean.ort', 'vendor/scanic-ml/ort-wasm-simd-threaded.mjs', 'vendor/scanic-ml/ort-wasm-simd-threaded.wasm',
 ];
 const RUNTIME = 'myscanner-runtime'; // motore e lingue OCR scaricati da CDN
 

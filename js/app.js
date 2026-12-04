@@ -313,6 +313,44 @@ $('#btn-import').onclick = () => { importTarget = null; $('#file-import').click(
 $('#btn-settings').onclick = openSettings;
 
 let importTarget = null; // docId a cui aggiungere, o null
+// Importazione: immagini e PDF. Ogni pagina di un PDF diventa un'immagine da modificare come una scansione.
+const isPDF = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+let pdfjsP = null;
+function loadPdfjs() {
+  if (!pdfjsP) pdfjsP = import('../vendor/pdfjs/pdf.min.mjs').then(m => {
+    m.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+    return m;
+  });
+  return pdfjsP;
+}
+const PDF_MAX_PAGES = 60;
+async function importPDF(file, onPage) {
+  const pdfjs = await loadPdfjs();
+  let doc;
+  try {
+    doc = await pdfjs.getDocument({
+      data: new Uint8Array(await file.arrayBuffer()),
+      standardFontDataUrl: new URL('../vendor/pdfjs/standard_fonts/', import.meta.url).href,
+    }).promise;
+  } catch (err) {
+    if (err && err.name === 'PasswordException') throw new Error('il PDF è protetto da password');
+    throw new Error('il PDF non si può leggere');
+  }
+  const n = Math.min(doc.numPages, PDF_MAX_PAGES);
+  if (doc.numPages > PDF_MAX_PAGES) toast(`Il PDF ha ${doc.numPages} pagine: importo le prime ${PDF_MAX_PAGES}`, 3500);
+  for (let i = 1; i <= n; i++) {
+    const page = await doc.getPage(i);
+    const v1 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: maxSide() / Math.max(v1.width, v1.height) });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    page.cleanup();
+    await onPage(c, i, n);
+  }
+  doc.destroy();
+}
+
 $('#file-import').onchange = async e => {
   const files = [...e.target.files]; e.target.value = '';
   if (!files.length) return;
@@ -320,11 +358,25 @@ $('#file-import').onchange = async e => {
   if (!fromCamera) beginSession(importTarget);
   const pr = progressSheet('Importazione');
   for (let i = 0; i < files.length; i++) {
-    pr.set(i / files.length, `Immagine ${i + 1} di ${files.length}`);
-    try { await addCapture(files[i]); } catch (err) { toast('Impossibile leggere ' + files[i].name); }
+    const f = files[i];
+    try {
+      if (isPDF(f)) {
+        pr.set(i / files.length, `PDF ${f.name}: preparo le pagine…`);
+        await importPDF(f, async (canvas, p, n) => {
+          pr.set((i + p / n) / files.length, `PDF ${f.name}: pagina ${p} di ${n}`);
+          await addCapture(canvas, { flat: true });
+        });
+      } else {
+        pr.set(i / files.length, `Immagine ${i + 1} di ${files.length}`);
+        await addCapture(f);
+      }
+    } catch (err) { toast(`Impossibile leggere ${f.name}: ${err.message || 'formato non valido'}`, 4000); }
   }
   pr.done();
-  if (session.items.length) { session.idx = 0; go('crop'); }
+  if (!session.items.length) return;
+  session.idx = 0;
+  // pagine di PDF: sono già dritte, quindi si va subito ai filtri (il ritaglio resta disponibile da lì)
+  if (session.items.every(it => it.flat)) go('filter'); else go('crop');
 };
 
 // ==========================================================
@@ -507,7 +559,7 @@ async function detectOnBlob(blob, fullW) {
   return q ? q.map(([x, y]) => [x * k, y * k]) : null;
 }
 
-async function addCapture(blob) {
+async function addCapture(blob, opts = {}) {
   let t0 = tmark();
   const bm = blob instanceof Blob ? await blobToBitmap(blob) : blob; // foto da file, oppure fotogramma già pronto
   const [w0, h0] = srcSize(bm); const k = Math.min(1, maxSide() / Math.max(w0, h0));
@@ -518,12 +570,16 @@ async function addCapture(blob) {
   // la compressione dell'originale e il rilevamento della pagina procedono insieme
   const rawP = canvasToBlob(full, 'image/jpeg', 0.92);
   t0 = tmark();
-  const q = await findPage(sm.img, sm.canvas).catch(() => null);
-  tset('rilevamento pagina', t0);
+  // le pagine dei PDF sono già dritte e ritagliate: niente rilevamento, angoli sull'intera pagina
+  const q = opts.flat ? null : await findPage(sm.img, sm.canvas).catch(() => null);
+  if (!opts.flat) tset('rilevamento pagina', t0);
   const ks = full.width / sm.img.width;
   const det = q ? q.map(([x, y]) => [x * ks, y * ks]) : null;
   const it = newItem(await rawP, full.width, full.height);
-  it.corners = det || defaultCorners(full.width, full.height, 0.03);
+  if (opts.flat) {
+    it.corners = [[0, 0], [full.width, 0], [full.width, full.height], [0, full.height]];
+    it.flat = true; it.filter = 'original'; // si parte dalla pagina com'è; i filtri restano disponibili
+  } else it.corners = det || defaultCorners(full.width, full.height, 0.03);
   it.autoCorners = det;
   session.items.push(it);
   return it;
